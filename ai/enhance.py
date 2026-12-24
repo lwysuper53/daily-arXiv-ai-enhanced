@@ -2,6 +2,7 @@ import os
 import json
 import sys
 import re
+from langchain_core.rate_limiters import InMemoryRateLimiter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import List, Dict
 from queue import Queue
@@ -188,6 +189,8 @@ def process_single_item(chain, item: Dict, language: str) -> Dict:
 def process_all_items(data: List[Dict], model_name: str, language: str, max_workers: int) -> List[Dict]:
     """并行处理所有数据项"""
     llm = ChatOpenAI(
+        rate_limiter=InMemoryRateLimiter(requests_per_second=0.15),
+        max_retries=6,
         **build_chat_openai_kwargs(
             model_name=model_name,
             base_url=os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1"),
