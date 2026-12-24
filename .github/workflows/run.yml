@@ -57,6 +57,16 @@ jobs:
         
         echo "crawl_date=$today" >> $GITHUB_OUTPUT
         echo "爬取完成 / Crawling completed"
+
+    - name: Load history for dedup
+      run: |
+        mkdir -p data
+        if git fetch --depth=1 origin data; then
+          for i in $(seq 1 7); do
+            d=$(date -u -d "$i day ago" +%F)
+            git show FETCH_HEAD:data/$d.jsonl > data/$d.jsonl 2>/dev/null || rm -f data/$d.jsonl
+          done
+        fi
         
     - name: Check for duplicates
       id: dedup_check
