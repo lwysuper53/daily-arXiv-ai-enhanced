@@ -5,7 +5,7 @@ name: arXiv-daily-ai-enhanced
 
 on:
   schedule:
-    - cron: "30 17 * * *"
+    - cron: "30 20 * * *"
   workflow_dispatch:
 
 
@@ -118,6 +118,35 @@ jobs:
             exit 1
         fi
         echo "AI增强处理完成 / AI enhancement processing completed"
+
+    - name: Merge author's cs.AI and cs.CL
+      if: steps.dedup_check.outputs.has_new_content == 'true'
+      run: |
+        export TODAY=${{ steps.crawl_step.outputs.crawl_date }}
+        export LANG_NAME="${{ vars.LANGUAGE }}"
+        python3 - <<'EOF'
+        import os, json, urllib.request
+        name = f"data/{os.environ['TODAY']}_AI_enhanced_{os.environ['LANG_NAME']}.jsonl"
+        url = "https://raw.githubusercontent.com/dw-dengwei/daily-arXiv-ai-enhanced/data/" + name
+        try:
+            text = urllib.request.urlopen(url, timeout=60).read().decode("utf-8")
+        except Exception as e:
+            print("::warning::author data not available:", e)
+            raise SystemExit(0)
+        with open(name, encoding="utf-8") as f:
+            seen = {json.loads(l)["id"] for l in f if l.strip()}
+        want = {"cs.AI", "cs.CL"}
+        added = 0
+        with open(name, "a", encoding="utf-8") as f:
+            for line in text.split("\n"):
+                if not line.strip():
+                    continue
+                p = json.loads(line)
+                if p["id"] not in seen and want & set(p.get("categories", [])):
+                    f.write(line + "\n")
+                    added += 1
+        print("merged", added)
+        EOF
         
     - name: Convert to Markdown
       if: steps.dedup_check.outputs.has_new_content == 'true'
